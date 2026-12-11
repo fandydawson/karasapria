@@ -231,6 +231,12 @@ globalForPrisma.__karasapriaPrisma = prisma;
 - Status pembayaran kini ikut berubah otomatis: halaman pesanan berhasil memeriksa status berkala dan endpoint `POST /api/orders/:id/sync-payment` menanyakan status langsung ke API Midtrans. Webhook tetap menjadi jalur utama di production.
 - Halaman pesanan berhasil menyimpan ID order terakhir di `localStorage` agar status tetap bisa dipulihkan setelah halaman di-refresh.
 - Webhook dan sync diuji: `settlement` mengubah order menjadi `PAID`, signature tidak valid ditolak `401`, dan transaksi Midtrans yang tidak ada tetap membuat order `PENDING_PAYMENT`.
+- Repo GitHub: `https://github.com/fandydawson/karasapria`; branch `main`.
+- Deploy Vercel selesai: frontend `https://karasapria-web.vercel.app`, backend `https://karasapria-api.vercel.app`.
+- Framework project Vercel diset eksplisit: `express` untuk backend dan `vite` untuk frontend.
+- `.vercelignore` mengecualikan `.env` dan `.env.*` agar kredensial tidak ikut ter-upload.
+- Root Directory Vercel: `backend` dan `frontend`; kedua project terhubung ke repo GitHub untuk deploy otomatis dari `main`.
+- Verifikasi production: health `200`, products `8`, categories `4`, login admin `200`, CORS preflight `204` dari domain frontend.
 
 ## 5. File yang akan diubah atau ditambah
 

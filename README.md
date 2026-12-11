@@ -2,6 +2,14 @@
 
 Implementasi full-stack berdasarkan referensi desain Karasapria (12 halaman PDF/Figma). Stack: React + Vite, Tailwind CSS, Node.js + Express, Prisma ORM, PostgreSQL (Supabase), dan Vercel untuk deployment.
 
+## Production
+
+- Frontend: https://karasapria-web.vercel.app
+- Backend API: https://karasapria-api.vercel.app/api
+- Repository: https://github.com/fandydawson/karasapria
+
+Push ke branch `main` memicu deploy otomatis kedua project Vercel.
+
 ## Fitur
 
 - Beranda, katalog, filter kategori/harga, pengurutan, detail produk dan pilihan volume.
