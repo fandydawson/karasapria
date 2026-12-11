@@ -1,0 +1,8 @@
+{
+  "name": "karasapria-ecommerce",
+  "private": true,
+  "version": "1.0.0",
+  "workspaces": ["frontend", "backend"],
+  "scripts": {"dev": "concurrently \"npm run dev -w backend\" \"npm run dev -w frontend\"", "build": "npm run build -w frontend", "db:generate": "npm run prisma:generate -w backend", "db:migrate": "npm run prisma:migrate -w backend", "db:migrate:deploy": "npm run prisma:migrate:deploy -w backend", "db:status": "npm run prisma:status -w backend", "db:seed": "npm run prisma:seed -w backend"},
+  "devDependencies": {"concurrently": "^9.1.2"}
+}

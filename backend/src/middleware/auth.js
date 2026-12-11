@@ -1,0 +1,3 @@
+import jwt from 'jsonwebtoken';import {prisma} from '../config/prisma.js';
+export async function auth(req,res,next){try{const h=req.headers.authorization;if(!h?.startsWith('Bearer '))return res.status(401).json({message:'Silakan masuk terlebih dahulu.'});const token=h.slice(7);const payload=jwt.verify(token,process.env.JWT_SECRET);const user=await prisma.user.findUnique({where:{id:payload.sub},select:{id:true,name:true,email:true,phone:true,role:true}});if(!user)return res.status(401).json({message:'Sesi tidak valid.'});req.user=user;next()}catch{return res.status(401).json({message:'Token tidak valid atau kedaluwarsa.'})}}
+export function adminOnly(req,res,next){if(req.user?.role!=='ADMIN')return res.status(403).json({message:'Akses admin diperlukan.'});next()}

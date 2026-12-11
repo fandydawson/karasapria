@@ -1,0 +1,32 @@
+import {useEffect,useState} from 'react';
+import {useNavigate,Link} from 'react-router-dom';
+import {useCart} from '../context/CartContext';
+import {useAuth} from '../context/AuthContext';
+import {rupiah} from '../lib/format';
+import api from '../lib/api';
+
+export const paymentLabel=value=>value==='MIDTRANS_SNAP'?'Midtrans Snap':({BANK_TRANSFER:'Transfer Bank',QRIS:'QRIS (pesanan lama)',E_WALLET:'Dompet Digital'}[value]||value||'—');
+export default function Checkout(){
+ const {items,subtotal,clear}=useCart();const {user}=useAuth();const nav=useNavigate();
+ const [step,setStep]=useState(1);const [shipping,setShipping]=useState({name:user?.name||'',phone:'',address:'',city:'',postalCode:''});
+ const [courier,setCourier]=useState('REGULER');const [busy,setBusy]=useState(false);const [error,setError]=useState('');const [snapReady,setSnapReady]=useState(false);
+ const [paymentConfig,setPaymentConfig]=useState({isConfigured:false,clientKey:''});
+ const shippingCost={REGULER:25000,EXPRESS:40000,INSTANT:60000}[courier];const total=subtotal+shippingCost;
+ useEffect(()=>{let active=true;api.get('/payment/config').then(({data})=>{if(!active)return;setPaymentConfig(data);if(!data.isConfigured||!data.clientKey)return;const existing=document.querySelector('script[data-midtrans-snap]');if(existing){setSnapReady(Boolean(window.snap));return;}const script=document.createElement('script');script.src=data.isProduction?'https://app.midtrans.com/snap/snap.js': 'https://app.sandbox.midtrans.com/snap/snap.js';script.setAttribute('data-client-key',data.clientKey);script.setAttribute('data-midtrans-snap','true');script.onload=()=>active&&setSnapReady(true);script.onerror=()=>active&&setError('Skrip pembayaran Midtrans gagal dimuat.');document.head.appendChild(script);}).catch(()=>{});return()=>{active=false}},[]);
+ const finish=async(order,statusText)=>{let fresh=order;try{const {data}=await api.post(`/orders/${order.id}/sync-payment`);if(data.order)fresh=data.order}catch{}localStorage.setItem('kp_last_order',order.id);clear();nav(`/pesanan-berhasil?order=${order.id}`,{state:{order:fresh,paymentNotice:statusText}})};
+ const submit=async()=>{setBusy(true);setError('');try{
+   const {data}=await api.post('/orders',{items:items.map(i=>({productId:i.product.id,quantity:i.quantity,volume:i.volume})),shipping,courier,shippingCost});
+   if(!data.snapToken)throw new Error('Token pembayaran tidak diterima dari server.');
+   if(!window.snap?.pay){if(data.redirectUrl){clear();window.location.assign(data.redirectUrl);return;}throw new Error('Midtrans Snap belum siap. Muat ulang halaman dan coba lagi.');}
+   window.snap.pay(data.snapToken,{
+     onSuccess:()=>finish(data.order,'Pembayaran berhasil dikirim. Status akhir akan diperbarui setelah server menerima konfirmasi Midtrans.'),
+     onPending:()=>finish(data.order,'Pembayaran masih menunggu penyelesaian. Periksa riwayat pesanan untuk status terbaru.'),
+     onError:()=>{setBusy(false);setError('Pembayaran belum berhasil. Kamu dapat mencoba kembali melalui riwayat pesanan setelah status diperbarui.')},
+     onClose:()=>finish(data.order,'Jendela pembayaran ditutup. Pesanan tersimpan dan masih menunggu pembayaran.'),
+   });
+ }catch(e){setError(e.response?.data?.message||e.message||'Pesanan belum dapat diproses.');setBusy(false)}};
+ if(!items.length)return <div className="wrap page-space empty-state"><h2>Keranjang kosong</h2><Link to="/produk" className="btn btn-dark">Pilih Produk</Link></div>;
+ return <div className="wrap page-space"><div className="page-heading"><span className="eyebrow">SECURE CHECKOUT</span><h1>Selesaikan Pesanan</h1></div><div className="checkout-steps">{['Data Pengiriman','Pembayaran','Selesai'].map((s,i)=><div className={step>=i+1?'current':''} key={s}><b>{i+1}</b><span>{s}</span></div>)}</div><div className="checkout-layout"><section className="checkout-form">
+ {step===1?<><h2>Data Pengiriman</h2>{[['name','Nama Lengkap','text'],['phone','No. HP','tel'],['address','Alamat Lengkap','text'],['city','Kota','text'],['postalCode','Kode Pos','text']].map(([key,label,type])=><label className="form-field" key={key}>{label}<input type={type} value={shipping[key]} onChange={e=>setShipping({...shipping,[key]:e.target.value})} required placeholder={`Masukkan ${label.toLowerCase()}`}/></label>)}<h3>Metode Pengiriman</h3>{[['REGULER','Reguler (JNE)','2–4 hari kerja',25000],['EXPRESS','Express (J&T)','1–2 hari kerja',40000],['INSTANT','Instan','3–6 jam',60000]].map(([v,n,d,p])=><label className="choice-row" key={v}><input type="radio" checked={courier===v} onChange={()=>setCourier(v)}/><span><b>{n}</b><small>Estimasi {d}</small></span><strong>{rupiah(p)}</strong></label>)}<button className="btn btn-dark" onClick={()=>{if(Object.values(shipping).some(x=>!x.trim()))setError('Lengkapi semua data pengiriman.');else{setError('');setStep(2)}}}>Lanjut ke Pembayaran</button></>:<>
+ <h2>Pembayaran Aman dengan Midtrans</h2><p className="muted">Pilih metode pembayaran yang tersedia pada jendela Midtrans Snap. Pilihan bank, transfer, dan dompet digital ditampilkan sesuai kanal yang aktif pada akun merchant.</p><div className="midtrans-info"><strong>Midtrans Snap</strong><span>Jendela pembayaran aman akan muncul setelah kamu menekan tombol di bawah.</span><small>{paymentConfig.isConfigured?'Sandbox/Production sesuai konfigurasi server.':'Konfigurasi gateway belum lengkap.'}</small></div><div className="notice">Jangan menutup halaman sebelum jendela pembayaran terbuka. Status pembayaran pesanan ditentukan oleh notifikasi server Midtrans, bukan hanya tampilan browser.</div><div className="button-row"><button className="btn btn-light" onClick={()=>setStep(1)}>Kembali</button><button className="btn btn-dark" disabled={busy||!paymentConfig.isConfigured||!snapReady} onClick={submit}>{busy?'Menyiapkan pembayaran...':!paymentConfig.isConfigured?'Midtrans belum dikonfigurasi':!snapReady?'Memuat pembayaran...':'Bayar dengan Midtrans'}</button></div></>}{error&&<p className="error-text">{error}</p>}</section><aside className="summary-card"><h3>Ringkasan Pesanan</h3>{items.map(i=><div className="mini-order" key={i.key}><span>{i.product.name}<small>{i.volume} × {i.quantity}</small></span><b>{rupiah(i.product.price*i.quantity)}</b></div>)}<div className="summary-row"><span>Subtotal</span><b>{rupiah(subtotal)}</b></div><div className="summary-row"><span>Ongkir</span><b>{rupiah(shippingCost)}</b></div><div className="summary-total"><span>Total pembayaran</span><b>{rupiah(total)}</b></div></aside></div></div>;
+}
