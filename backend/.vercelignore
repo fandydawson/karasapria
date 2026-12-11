@@ -1,0 +1,4 @@
+.env
+.env.*
+!.env.example
+prisma/migrations-mysql.backup
